@@ -270,7 +270,17 @@ async function main() {
     if (et.date === SESSION_DATE && et.mins >= 9 * 60 + 31) break;
     state.seq += 1; save();
     if (state.seq % 20 === 0) log('waiting seq', state.seq, 'et', et.date, et.mins);
+    // Refresh the signal while waiting so the final pre-session close
+    // (not an intraday partial) decides the plan.
+    if (state.seq % 60 === 0 && Object.keys(state.entered).length === 0) {
+      try { state.plan = await buildPlan(); save(); log('plan refreshed', JSON.stringify(state.plan)); }
+      catch (e) { log('plan refresh error', e.message); }
+    }
     await sleep(30000);
+  }
+  if (Object.keys(state.entered).length === 0) {
+    try { state.plan = await buildPlan(); save(); log('plan final', JSON.stringify(state.plan)); }
+    catch (e) { log('plan final refresh error, keeping prior plan', e.message); }
   }
   const et = etNow();
   if (et.mins < 15 * 60) {
